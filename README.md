@@ -37,7 +37,8 @@ Railway keeps templates in the dashboard, not in the repo: Workspace → **Templ
 |---|---|
 | `PORT` | `9090` |
 | `SCRAPE_TARGETS` | `api=dns+${{1mage-api.RAILWAY_PRIVATE_DOMAIN}}:4000` |
-| `RETENTION_TIME` | `15d` |
+| `RETENTION_TIME` | `10d` |
+| `RETENTION_SIZE` | `2GB` |
 
 ### Service `grafana-railway`
 
@@ -77,7 +78,8 @@ Each `railway.json` sets `watchPatterns` to its own directory, so a commit that 
 | `SCRAPE_DNS_REFRESH_INTERVAL` | `30s` | How often `dns+` targets are looked up again |
 | `SCRAPE_INTERVAL` | `15s` | How often targets are scraped |
 | `EVALUATION_INTERVAL` | `15s` | How often rules are evaluated |
-| `RETENTION_TIME` | `15d` | How long metrics are kept (needs the `/prometheus` volume to mean anything) |
+| `RETENTION_TIME` | `10d` | How long metrics are kept (needs the `/prometheus` volume to mean anything). Keep it above 7d: the prod patrol compares against a 7-day baseline |
+| `RETENTION_SIZE` | _(empty)_ | Optional cap on the stored blocks (`2GB`, `500MB`); whichever of time / size is hit first drops the oldest data |
 
 Each `label=` entry becomes its own scrape job. Without the `dns+` prefix the host is a single static target.
 

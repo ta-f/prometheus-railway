@@ -3,7 +3,8 @@ set -e
 
 SCRAPE_INTERVAL="${SCRAPE_INTERVAL:-15s}"
 EVALUATION_INTERVAL="${EVALUATION_INTERVAL:-15s}"
-RETENTION_TIME="${RETENTION_TIME:-15d}"
+RETENTION_TIME="${RETENTION_TIME:-10d}"
+RETENTION_SIZE="${RETENTION_SIZE:-}"
 LISTEN_PORT="${PORT:-9090}"
 
 # Extra scrape targets:
@@ -66,16 +67,21 @@ fi
 echo "──────────────────────────────────────"
 echo " Prometheus starting"
 echo " Scrape interval : ${SCRAPE_INTERVAL}"
-echo " Retention       : ${RETENTION_TIME}"
+echo " Retention       : ${RETENTION_TIME}${RETENTION_SIZE:+ or ${RETENTION_SIZE}}"
 echo " Listen port     : ${LISTEN_PORT}"
 echo " Config file     :"
 cat "$CONFIG_FILE"
 echo "──────────────────────────────────────"
 
+set -- --storage.tsdb.retention.time="${RETENTION_TIME}"
+if [ -n "$RETENTION_SIZE" ]; then
+  set -- "$@" --storage.tsdb.retention.size="${RETENTION_SIZE}"
+fi
+
 exec /bin/prometheus \
   --config.file="$CONFIG_FILE" \
   --storage.tsdb.path=/prometheus \
-  --storage.tsdb.retention.time="${RETENTION_TIME}" \
+  "$@" \
   --web.console.libraries=/usr/share/prometheus/console_libraries \
   --web.console.templates=/usr/share/prometheus/consoles \
   --web.listen-address="0.0.0.0:${LISTEN_PORT}"
