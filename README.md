@@ -5,7 +5,7 @@ Two Railway services built from this one repo, wired over the private network:
 ```
 prometheus/   Prometheus, scrape config generated from env vars at startup
 grafana/      Grafana, Prometheus datasource + dashboards provisioned at startup
-  dashboards/ dashboard JSON, loaded into the "1mage" folder
+  dashboards/ dashboard JSON, loaded into the "1mage" folder (1mage-api, 1mage-studio-api)
 ```
 
 Based on [pagetree/prometheus-railway](https://github.com/pagetree/prometheus-railway) and [pagetree/grafana-railway](https://github.com/pagetree/grafana-railway), with these changes:
@@ -36,7 +36,7 @@ Railway keeps templates in the dashboard, not in the repo: Workspace → **Templ
 | Variable | Value |
 |---|---|
 | `PORT` | `9090` |
-| `SCRAPE_TARGETS` | `api=dns+${{1mage-api.RAILWAY_PRIVATE_DOMAIN}}:4000` |
+| `SCRAPE_TARGETS` | `api=dns+${{1mage-api.RAILWAY_PRIVATE_DOMAIN}}:4000 studio=dns+${{1mage-studio-api.RAILWAY_PRIVATE_DOMAIN}}:${{1mage-studio-api.METRICS_PORT}}` |
 | `RETENTION_TIME` | `10d` |
 | `RETENTION_SIZE` | `2GB` |
 
@@ -57,12 +57,20 @@ Railway keeps templates in the dashboard, not in the repo: Workspace → **Templ
 | `GF_SECURITY_ADMIN_USER` | `admin` |
 | `GF_SECURITY_ADMIN_PASSWORD` | `${{secret(32)}}` |
 
-The service names matter: `PROMETHEUS_URL` references `prometheus-railway`, and `SCRAPE_TARGETS` references `1mage-api`, so deploy the template into the project that already runs `1mage-api` (or adjust the reference).
+The service names matter: `PROMETHEUS_URL` references `prometheus-railway`, and `SCRAPE_TARGETS` references `1mage-api` and `1mage-studio-api`, so deploy the template into the project that already runs them (or adjust the references).
+
+### Service `1mage-studio-api` (already deployed, from the 1mage-studio repo)
+
+It serves `GET /metrics` on its own port, `METRICS_PORT`, separate from `PORT`: Railway's public domain only forwards to `PORT`, so the metrics are reachable on the private network only. Without `METRICS_PORT` it opens no metrics port at all.
+
+| Variable | Value |
+|---|---|
+| `METRICS_PORT` | `9091` |
 
 ### After deploying
 
-1. Grafana → Explore → Prometheus → `up{job="api"}`: one series per replica (`instance="[<ip>]:4000"`), each `1`.
-2. Dashboards → folder **1mage** → **1mage-api**.
+1. Grafana → Explore → Prometheus → `up{job="api"}`: one series per replica (`instance="[<ip>]:4000"`), each `1`. Same for `up{job="studio"}` (`:9091`).
+2. Dashboards → folder **1mage** → **1mage-api** and **1mage-studio-api**.
 
 Each `railway.json` sets `watchPatterns` to its own directory, so a commit that only touches `grafana/` does not redeploy Prometheus, and the other way round.
 
@@ -119,6 +127,8 @@ Provisioned dashboards are read-only in the UI (`allowUiUpdates: false`); the fi
 4. Commit. Grafana picks the file up on the next deploy.
 
 A new dashboard is a new `.json` file in the same folder with its own `uid`.
+
+`1mage-studio-api.json` is the HTTP, route and Node.js sections of `1mage-api.json` (both services export the same metric names and labels: `http_requests_total` / `http_request_duration_seconds` with `method`, `route`, `status_code`, plus the prom-client defaults), with `job` defaulting to `studio`. The storage, upload and database sections are 1mage-api's own metrics and are left out. When a shared panel changes in one, change it in the other.
 
 Health check: `/api/health`.
 
